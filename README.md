@@ -1,0 +1,54 @@
+# Home Credit Default Risk
+
+A quick project to predict whether someone will default on a loan, using the [Home Credit Default Risk](https://www.kaggle.com/c/home-credit-default-risk) dataset from Kaggle. Everything lives in one notebook: [HomeCreditRiskDefault.ipynb](HomeCreditRiskDefault.ipynb).
+
+## What's actually going on here
+
+The main application data (`application_train.csv`) has a `TARGET` column — 1 if the client defaulted, 0 if they didn't. On its own that table gets you a decent baseline, but the dataset also ships a bunch of supplementary tables (credit bureau history, past applications, monthly balances, etc.) that carry a lot of signal if you bother to join them in.
+
+Right now the notebook only pulls in the bureau data — it aggregates `bureau_balance` up to the bureau level (how many months on record, how often payments were late), rolls that into `bureau`, and then aggregates again up to the customer level before merging it onto the main table. The other tables (`credit_card_balance`, `installments_payments`, `previous_application`, `POS_CASH_balance`) are loaded but not used yet — that's the obvious next step if you want to push the score higher.
+
+From there it's a fairly standard pipeline:
+
+- Median-impute the numeric features
+- LightGBM classifier, tuned with `RandomizedSearchCV` (30 iterations, 3-fold CV, optimizing ROC-AUC)
+- Wrap the best model in `CalibratedClassifierCV` so the predicted probabilities actually mean something, not just rank things correctly
+- Evaluate on a held-out 20% test split
+- SHAP summary plot to see what the model is actually keying off of
+- Dump the final calibrated model to `home_credit_calibrated.pkl` with joblib
+
+## Heads up on the data
+
+The `TARGET` is heavily imbalanced — only about 8% of applicants actually default. That's why the pipeline uses `class_weight="balanced"` in LightGBM, and it's also why you shouldn't trust accuracy as a metric here (predicting "no default" for everyone still gets you ~92% accuracy while being useless). Watch the ROC-AUC and the classification report for the minority class instead. If recall on class 1 looks bad at the default 0.5 threshold, that's expected — it's worth trying a lower threshold before assuming the model is broken.
+
+## Getting it running
+
+You'll need the dataset CSVs sitting in a `data/` folder next to the notebook:
+
+```
+data/
+  application_train.csv
+  application_test.csv
+  bureau.csv
+  bureau_balance.csv
+  credit_card_balance.csv
+  installments_payments.csv
+  previous_application.csv
+  POS_CASH_balance.csv
+```
+
+(Grab them from the Kaggle competition page linked above if you don't already have them — they're not checked into this repo.)
+
+Install what the notebook needs:
+
+```powershell
+pip install pandas numpy lightgbm scikit-learn scipy shap joblib jupyter
+```
+
+Then just open [HomeCreditRiskDefault.ipynb](HomeCreditRiskDefault.ipynb) and run it top to bottom. Fair warning: the hyperparameter search step is the slow part — 30 iterations of a 3-fold CV grid on ~250k rows takes a while, so don't panic if it sits there for a bit.
+
+## Known rough edges
+
+- The bureau-feature-engineering cell used to blow up with a `MergeError` if you re-ran it without restarting the kernel (it was overwriting `bureau` in place). That's fixed now — it merges into a separate `bureau_enriched` variable instead, so re-running is safe.
+- The evaluation cell used to compute ROC-AUC on the thresholded 0/1 predictions instead of the raw probabilities, which silently gave a meaningless 0.5 every time. Also fixed — it uses the probabilities now.
+- `test.py` in this folder is just a leftover scratch file, not part of the pipeline.
