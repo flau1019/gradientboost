@@ -17,6 +17,14 @@ From there it's a fairly standard pipeline:
 - SHAP summary plot to see what the model is actually keying off of
 - Dump the final calibrated model to `home_credit_calibrated.pkl` with joblib
 
+## Results
+
+Numbers from the latest run (246K training / 61.5K holdout applicants, 8.07% default rate):
+
+- **ROC-AUC:** 0.745 best CV score during the hyperparameter search, 0.749 on the held-out test set
+- **Calibration:** Brier score went from 0.199 (raw model) to 0.068 (after Platt scaling) — a 66% improvement in how trustworthy the predicted probabilities actually are
+- **Top SHAP drivers:** the three `EXT_SOURCE_*` external credit-bureau score fields dominate, together accounting for ~49% of total feature importance (`EXT_SOURCE_2` and `EXT_SOURCE_3` each ~18.6%, `EXT_SOURCE_1` ~12.1%)
+
 ## Heads up on the data
 
 The `TARGET` is heavily imbalanced — only about 8% of applicants actually default. That's why the pipeline uses `class_weight="balanced"` in LightGBM, and it's also why you shouldn't trust accuracy as a metric here (predicting "no default" for everyone still gets you ~92% accuracy while being useless). Watch the ROC-AUC and the classification report for the minority class instead. If recall on class 1 looks bad at the default 0.5 threshold, that's expected — it's worth trying a lower threshold before assuming the model is broken.
