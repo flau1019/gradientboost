@@ -2,6 +2,10 @@
 
 A quick project to predict whether someone will default on a loan, using the [Home Credit Default Risk](https://www.kaggle.com/c/home-credit-default-risk) dataset from Kaggle. Everything lives in one notebook: [HomeCreditRiskDefault.ipynb](HomeCreditRiskDefault.ipynb).
 
+## Why I made this
+
+I wanted hands-on practice with a real, messy, multi-table tabular dataset instead of a toy one, dealing with class imbalance, joining/aggregating relational data, tuning a gradient boosting model, and actually calibrating its output probabilities instead of just chasing AUC. It's also a decent portfolio piece for showing an end-to-end ML workflow: cleaning, feature engineering, model selection, calibration, interpretability (SHAP).
+
 ## What's actually going on here
 
 The main application data (`application_train.csv`) has a `TARGET` column. 1 if the client defaulted, 0 if they didn't. On its own that table gets you a decent baseline, but the dataset also ships a bunch of supplementary tables (credit bureau history, past applications, monthly balances, etc.) that carry a lot of signal if you bother to join them in.
@@ -45,11 +49,27 @@ data/
   POS_CASH_balance.csv
 ```
 
-Install what the notebook needs:
+### Set up a virtual environment
+
+Pick your OS below. These all assume you're starting from this project's folder.
+
+**Windows (PowerShell)**
 
 ```powershell
-pip install pandas numpy lightgbm scikit-learn scipy shap joblib jupyter
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
 ```
+
+**Linux / macOS (bash/zsh)**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+When you're done, `deactivate` exits the virtual environment on any OS.
 
 Then just open [HomeCreditRiskDefault.ipynb](HomeCreditRiskDefault.ipynb) and run it top to bottom. Fair warning: the hyperparameter search step is the slow part, 30 iterations of a 3-fold CV grid on ~250k rows takes a while, so don't panic if it sits there for a bit.
 
